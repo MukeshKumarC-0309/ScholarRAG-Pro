@@ -1,4 +1,7 @@
-﻿"""Step 3 â€” Standalone Visual Streamlit UI Component for Question Paper Generation."""
+"""Step 3 - Standalone Visual Streamlit UI Component for Question Paper Generation.
+
+Pure Python component ready for standalone execution or direct team integration.
+"""
 
 from __future__ import annotations
 
@@ -20,14 +23,14 @@ from pyq_analyzer import PYQAnalyzer, extract_topics
 
 def _diff_badge(level: str) -> str:
     colors = {
-        "Easy": ("#dcfce7", "#166534"),
-        "Medium": ("#fef3c7", "#92400e"),
-        "Hard": ("#fee2e2", "#991b1b"),
+        "Easy": ("rgba(74, 222, 128, 0.18)", "#86efac", "rgba(74, 222, 128, 0.35)"),
+        "Medium": ("rgba(251, 191, 36, 0.18)", "#fcd34d", "rgba(251, 191, 36, 0.35)"),
+        "Hard": ("rgba(248, 113, 113, 0.18)", "#fca5a5", "rgba(248, 113, 113, 0.35)"),
     }
-    bg, fg = colors.get(level, ("#e2e8f0", "#334155"))
+    bg, fg, bd = colors.get(level, ("rgba(148, 163, 184, 0.18)", "#cbd5e1", "rgba(148, 163, 184, 0.3)"))
     return (
-        f'<span style="background:{bg};color:{fg};padding:2px 9px;border-radius:999px;'
-        f'font-size:0.76rem;font-weight:600;margin-right:6px;">{level}</span>'
+        f'<span style="background:{bg};color:{fg};border:1px solid {bd};padding:2px 10px;'
+        f'border-radius:999px;font-size:0.74rem;font-weight:600;margin-right:6px;">{level}</span>'
     )
 
 
@@ -36,18 +39,23 @@ def render_step3_ui(
     pyq_chunks: list[StudyChunk],
     generator: StandalonePaperGenerator,
 ) -> None:
-    """Render the complete Step 3 Question Paper, PYQ Mock & Answer Key Generator UI."""
-    st.subheader("ðŸ“ Step 3: Question Paper, PYQ Mock & Answer Key Studio")
+    """Render the complete Step 3 Question Paper, PYQ Mock & Answer Key Studio UI."""
+    st.subheader("Question Paper, PYQ Mock & Answer Key Studio")
+    st.caption(
+        "Generate Midsem, Endsem, Unit Quiz, Custom, or PYQ-Guided Mock Papers with configurable "
+        "marks & difficulty distributions, Bloom's taxonomy tags, complete Answer Keys, Marking Rubrics, "
+        "and print-ready PDF / Markdown / JSON exports."
+    )
 
     if not study_chunks:
-        st.warning("Upload at least one Study Material PDF/TXT or load the Demo Pack in the sidebar.")
+        st.warning("Upload at least one Study Material PDF/TXT or load the Built-In Demo Notes + PYQ in the sidebar.")
         return
 
     pyq_analysis = PYQAnalyzer().analyze_chunks(pyq_chunks) if pyq_chunks else None
 
     if pyq_analysis and pyq_analysis.detected_questions_count > 0:
         with st.expander(
-            f"ðŸ”Ž PYQ Intelligence Dashboard â€” {len(pyq_analysis.pyq_files)} paper(s), "
+            f"PYQ Intelligence Dashboard - {len(pyq_analysis.pyq_files)} paper(s), "
             f"{pyq_analysis.detected_questions_count} past questions detected",
             expanded=False,
         ):
@@ -60,26 +68,29 @@ def render_step3_ui(
                         orientation="h",
                         title="Most Frequently Tested Topics in PYQs",
                         labels={"x": "Frequency", "y": "Topic"},
-                        color_discrete_sequence=["#7c3aed"],
+                        template="plotly_dark",
+                        color_discrete_sequence=["#a78bfa"],
                     )
                     fig_pyq.update_layout(
                         height=250,
                         margin=dict(l=10, r=10, t=38, b=10),
                         yaxis=dict(autorange="reversed"),
+                        paper_bgcolor="rgba(0,0,0,0)",
+                        plot_bgcolor="rgba(0,0,0,0)",
                     )
-                    st.plotly_chart(fig_pyq, width='stretch')
+                    st.plotly_chart(fig_pyq, width="stretch")
             with p2:
                 if pyq_analysis.marks_pattern:
-                    st.markdown("**Marks Pattern:**")
+                    st.markdown("**Historical Marks Pattern:**")
                     for k, v in pyq_analysis.marks_pattern.items():
-                        st.write(f"- **{k}**: {v}")
+                        st.markdown(f"- **{k}**: {v} question(s)")
                 if pyq_analysis.bloom_distribution:
                     st.markdown("**Bloom's Taxonomy Profile:**")
                     for k, v in pyq_analysis.bloom_distribution.items():
-                        st.write(f"- **{k}**: {v}")
+                        st.markdown(f"- **{k}**: {v}")
 
     with st.container(border=True):
-        st.markdown("### âš™ï¸ Exam Paper Configuration")
+        st.markdown("### Exam Paper Configuration")
         exam_type = st.segmented_control(
             "Select Exam Preset",
             options=["Midsem", "Endsem", "PYQ Mock", "Unit Quiz", "Custom"],
@@ -107,14 +118,14 @@ def render_step3_ui(
             disabled=not bool(pyq_chunks),
         )
 
-        st.markdown("#### ðŸŽšï¸ Difficulty Distribution (%)")
+        st.markdown("#### Difficulty Distribution (%)")
         d1, d2, d3 = st.columns(3)
         easy_pct = d1.slider("Easy %", 0, 100, 30, step=5, key="s3_easy")
         medium_pct = d2.slider("Medium %", 0, 100 - easy_pct, min(45, 100 - easy_pct), step=5, key="s3_med")
         hard_pct = 100 - easy_pct - medium_pct
-        d3.metric("Hard %", f"{hard_pct}%")
+        d3.metric("Hard % (Auto-balanced)", f"{hard_pct}%")
 
-        with st.expander("ðŸ“ Customize Sections, Marks & Internal Choice (OR)", expanded=False):
+        with st.expander("Customize Sections, Marks & Internal Choice (OR)", expanded=False):
             num_sections = st.number_input(
                 "Number of Sections", min_value=1, max_value=5, value=len(default_secs), key=f"s3_nsec_{exam_type}"
             )
@@ -124,7 +135,7 @@ def render_step3_ui(
                     default_secs[idx]
                     if idx < len(default_secs)
                     else SectionBlueprint(
-                        title=f"Section {chr(65 + idx)}",
+                        title=f"Section {chr(65 + idx)} - Extended Problems",
                         question_type="Analytical",
                         num_questions=3,
                         marks_per_question=5,
@@ -139,6 +150,7 @@ def render_step3_ui(
                         "Analytical / Problem Solving",
                         "Long Descriptive / Design",
                         "Case Study / Application",
+                        "Numerical / Derivation",
                     ],
                     index=0 if "Short" in preset.question_type else (2 if "Long" in preset.question_type else 1),
                     key=f"s3_st_{exam_type}_{idx}",
@@ -156,12 +168,13 @@ def render_step3_ui(
                     )
                 )
 
-        m1, m2, m3 = st.columns(3)
+        m1, m2, m3, m4 = st.columns(4)
         m1.metric("Exam Format", f"{exam_type} ({int(duration_minutes)}m)")
-        m2.metric("Total Questions", sum(s.num_questions for s in sections))
-        m3.metric("Total Marks", sum(s.section_marks for s in sections))
+        m2.metric("Sections", len(sections))
+        m3.metric("Total Questions", sum(s.num_questions for s in sections))
+        m4.metric("Total Marks", sum(s.section_marks for s in sections))
 
-        if st.button("âœ¨ Generate Question Paper & Answer Key", type="primary", width='stretch'):
+        if st.button("Generate Question Paper & Answer Key", type="primary", width="stretch"):
             cfg = PaperConfig(
                 exam_type=exam_type,  # type: ignore[arg-type]
                 course_title=course_title,
@@ -181,7 +194,7 @@ def render_step3_ui(
                         pyq_analysis=pyq_analysis if pyq_guided else None,
                     )
                     st.session_state["s3_paper"] = paper
-                    st.success(f"Generated **{paper.exam_type}** paper (`{paper.paper_id}`)!")
+                    st.success(f"Generated {paper.exam_type} paper ({paper.paper_id}) - {paper.total_marks} Marks.")
                 except Exception as exc:
                     st.error(f"Generation failed: {exc}")
 
@@ -191,44 +204,46 @@ def render_step3_ui(
 
     st.divider()
     if paper.used_fallback:
-        st.info("Offline Template Mode active (no GEMINI_API_KEY). Add your key in the sidebar for full Gemini 4 authoring.")
+        st.info(
+            "Offline Template Mode active (no GEMINI_API_KEY). Configure GEMINI_API_KEY in secrets/.env or sidebar for Gemini 4 authoring."
+        )
 
     e1, e2, e3, e4 = st.columns(4)
     e1.download_button(
-        "â¬‡ï¸ Question Paper (PDF)",
+        "Download Paper (PDF)",
         data=PaperExporter.to_pdf_bytes(paper, include_answers=False),
         file_name=f"{paper.course_code}_{paper.exam_type}_Paper.pdf",
         mime="application/pdf",
-        width='stretch',
+        width="stretch",
     )
     e2.download_button(
-        "â¬‡ï¸ Answer Key & Rubric (PDF)",
+        "Download Answer Key (PDF)",
         data=PaperExporter.to_pdf_bytes(paper, include_answers=True),
         file_name=f"{paper.course_code}_{paper.exam_type}_AnswerKey.pdf",
         mime="application/pdf",
-        width='stretch',
+        width="stretch",
     )
     e3.download_button(
-        "â¬‡ï¸ Markdown (.md)",
+        "Download Markdown (.md)",
         data=PaperExporter.to_markdown(paper, include_answers=True),
         file_name=f"{paper.course_code}_{paper.exam_type}.md",
         mime="text/markdown",
-        width='stretch',
+        width="stretch",
     )
     e4.download_button(
-        "â¬‡ï¸ JSON",
+        "Download JSON",
         data=PaperExporter.to_json(paper),
         file_name=f"{paper.course_code}_{paper.exam_type}.json",
         mime="application/json",
-        width='stretch',
+        width="stretch",
     )
 
-    tab_p, tab_k, tab_a = st.tabs(["ðŸ“„ Question Paper", "âœ… Answer Key & Rubric", "ðŸ“Š Blueprint Analytics"])
+    tab_p, tab_k, tab_a = st.tabs(["Formatted Question Paper", "Answer Key & Rubric", "Blueprint Analytics"])
     with tab_p:
         st.markdown(f"### {paper.institution}")
         st.markdown(
-            f"**{paper.exam_type} â€” {paper.course_title} ({paper.course_code})** | "
-            f"Time: **{paper.duration_minutes} mins** | Max Marks: **{paper.total_marks}**"
+            f"**{paper.exam_type} Examination - {paper.course_title} ({paper.course_code})** | "
+            f"Paper ID: `{paper.paper_id}` | Time: **{paper.duration_minutes} mins** | Max Marks: **{paper.total_marks}**"
         )
         for sec in paper.sections:
             st.markdown(f"#### {sec.title} ({sec.total_marks} Marks)")
@@ -236,35 +251,49 @@ def render_step3_ui(
             for q in sec.questions:
                 with st.container(border=True):
                     st.markdown(
-                        f"**{q.q_number}.** {q.question_text}  **[{q.marks} Marks]**  \n"
-                        f"{_diff_badge(q.difficulty)} `{q.bloom_level}` â€¢ *{q.topic}*",
+                        f"**{q.q_number}.** {q.question_text} **[{q.marks} Marks]**  \n"
+                        f"{_diff_badge(q.difficulty)} `{q.bloom_level}` | *{q.topic}*",
                         unsafe_allow_html=True,
                     )
                     if q.or_alternative:
-                        st.markdown(f"**â€” OR â€”**  \n{q.or_alternative}")
+                        st.markdown(f"**-- OR --**  \n{q.or_alternative}")
 
     with tab_k:
         for sec in paper.sections:
             st.markdown(f"#### {sec.title}")
             for q in sec.questions:
-                with st.expander(f"{q.q_number} ({q.marks}M) â€” {q.topic} [{q.source_doc}, p. {q.source_page}]"):
+                with st.expander(f"{q.q_number} ({q.marks}M) - {q.topic} [{q.source_doc}, p. {q.source_page}]"):
                     st.markdown(f"**Model Answer:**\n\n{q.model_answer}")
                     if q.key_terms:
-                        st.markdown(f"**Key Terms:** {', '.join(q.key_terms)}")
+                        st.markdown(f"**Expected Key Terms:** {', '.join(q.key_terms)}")
                     if q.marking_rubric:
                         st.markdown("**Marking Rubric:**")
                         for pt in q.marking_rubric:
-                            st.markdown(f"- {pt.criterion} â€” **{pt.marks}M**")
+                            st.markdown(f"- {pt.criterion} - **{pt.marks}M**")
 
     with tab_a:
         a1, a2 = st.columns(2)
         diff = paper.difficulty_breakdown()
-        a1.plotly_chart(
-            px.pie(names=list(diff.keys()), values=list(diff.values()), title="Difficulty Split", hole=0.45),
-            width='stretch',
+        fig_d = px.pie(
+            names=list(diff.keys()),
+            values=list(diff.values()),
+            title="Difficulty Split",
+            template="plotly_dark",
+            color=list(diff.keys()),
+            color_discrete_map={"Easy": "#4ade80", "Medium": "#fbbf24", "Hard": "#f87171"},
+            hole=0.45,
         )
+        fig_d.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
+        a1.plotly_chart(fig_d, width="stretch")
+
         bloom = paper.bloom_breakdown()
-        a2.plotly_chart(
-            px.bar(x=list(bloom.keys()), y=list(bloom.values()), title="Bloom's Taxonomy", labels={"x": "Level", "y": "Count"}),
-            width='stretch',
+        fig_b = px.bar(
+            x=list(bloom.keys()),
+            y=list(bloom.values()),
+            title="Bloom's Taxonomy Coverage",
+            labels={"x": "Level", "y": "Count"},
+            template="plotly_dark",
+            color_discrete_sequence=["#38bdf8"],
         )
+        fig_b.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
+        a2.plotly_chart(fig_b, width="stretch")

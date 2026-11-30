@@ -1,4 +1,4 @@
-"""Step 3 â€” Standalone Streamlit App for Question Paper Generation.
+"""Step 3 - Standalone Pure-Python Streamlit App for Question Paper Generation.
 
 Run independently via:
     streamlit run "step 3/standalone_app.py"
@@ -10,7 +10,6 @@ import os
 import sys
 from pathlib import Path
 
-# Ensure local imports inside `step 3/` resolve regardless of working directory
 STEP3_DIR = Path(__file__).resolve().parent
 if str(STEP3_DIR) not in sys.path:
     sys.path.insert(0, str(STEP3_DIR))
@@ -27,10 +26,50 @@ from ui_question_paper import render_step3_ui
 load_dotenv()
 
 st.set_page_config(
-    page_title="Step 3 â€” Question Paper Generator",
-    page_icon="ðŸ“",
+    page_title="Step 3 - Question Paper Studio",
     layout="wide",
 )
+
+STEP3_CSS = """
+<style>
+    .stApp {
+        background:
+            radial-gradient(circle at 12% 14%, rgba(56, 189, 248, 0.16) 0%, transparent 42%),
+            radial-gradient(circle at 86% 24%, rgba(99, 102, 241, 0.18) 0%, transparent 46%),
+            linear-gradient(180deg, #020617 0%, #070f24 55%, #020617 100%) !important;
+        background-attachment: fixed !important;
+    }
+    .s3-hero {
+        background: linear-gradient(135deg, rgba(15, 23, 42, 0.88), rgba(30, 58, 138, 0.55), rgba(8, 145, 178, 0.42));
+        border: 1px solid rgba(56, 189, 248, 0.28);
+        border-radius: 16px;
+        padding: 1.35rem 1.75rem;
+        margin-bottom: 1.2rem;
+    }
+    .s3-hero h1 {
+        margin: 0;
+        font-size: 1.75rem;
+        color: #ffffff;
+    }
+    .s3-hero p {
+        margin: 0.3rem 0 0 0;
+        color: #cbd5e1;
+        font-size: 0.92rem;
+    }
+</style>
+"""
+
+
+def _get_server_api_key() -> str:
+    """Read GEMINI_API_KEY from Streamlit Secrets or .env without exposing to browser."""
+    try:
+        sec = st.secrets.get("GEMINI_API_KEY", "")
+        if sec:
+            return str(sec).strip()
+    except Exception:
+        pass
+    env_key = os.getenv("GEMINI_API_KEY", "").strip()
+    return "" if env_key == "your_gemini_api_key_here" else env_key
 
 
 DEMO_STUDY_CHUNKS = [
@@ -137,8 +176,16 @@ def _extract_chunks_from_upload(uploaded_file, doc_type: str) -> list[StudyChunk
 
 
 def main() -> None:
-    st.title("Step 3 - Standalone Question Paper Generator")
-    st.caption("Independent copy of Step 3 components: Midsem/Endsem Generation, PYQ Mock Analysis, Answer Key & PDF Export.")
+    st.markdown(STEP3_CSS, unsafe_allow_html=True)
+    st.markdown(
+        """
+        <div class="s3-hero">
+            <h1>Step 3 - Question Paper Studio (Standalone Python)</h1>
+            <p>Self-contained Question Paper Generation module: Midsem & Endsem Papers, PYQ Pattern Analysis, Answer Keys, Marking Rubrics & PDF Exports.</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     st.session_state.setdefault("s3_study_chunks", [])
     st.session_state.setdefault("s3_pyq_chunks", [])
@@ -149,13 +196,19 @@ def main() -> None:
             "Gemini Model",
             ["gemini-4-hydrogen", "gemini-4-argon", "gemini-4-neon", "gemini-3.5-flash-lite"],
         )
-        server_key = os.getenv("GEMINI_API_KEY", "").strip()
-        if server_key and server_key != "your_gemini_api_key_here":
-            st.success("Server API key active")
-            override_key = st.text_input("Override API Key (optional)", value="", type="password")
+        server_key = _get_server_api_key()
+        if server_key:
+            st.success(f"Gemini Live ({model}) - Server key active")
+            with st.expander("Override with your own API key (optional)", expanded=False):
+                override_key = st.text_input("Custom Gemini API Key", value="", type="password")
             api_key = override_key.strip() or server_key
         else:
             api_key = st.text_input("Gemini API Key", value="", type="password").strip()
+            if api_key:
+                st.success(f"Gemini Live ({model})")
+            else:
+                st.info("Offline Demo Mode - paste key for Gemini 4")
+
         st.divider()
         st.markdown("## Upload Source Material")
         study_uploads = st.file_uploader(
@@ -172,15 +225,16 @@ def main() -> None:
             st.success("Files loaded!")
             st.rerun()
 
-        if st.button("Load Built-In Demo Notes + PYQ", width="stretch"):
+        if st.button("Load Built-In Demo Notes + PYQ", type="primary", width="stretch"):
             st.session_state["s3_study_chunks"] = list(DEMO_STUDY_CHUNKS)
             st.session_state["s3_pyq_chunks"] = list(DEMO_PYQ_CHUNKS)
             st.success("Demo Course Notes + PYQ loaded!")
             st.rerun()
 
         st.divider()
-        st.metric("Study Chunks", len(st.session_state["s3_study_chunks"]))
-        st.metric("PYQ Chunks", len(st.session_state["s3_pyq_chunks"]))
+        c1, c2 = st.columns(2)
+        c1.metric("Study Chunks", len(st.session_state["s3_study_chunks"]))
+        c2.metric("PYQ Chunks", len(st.session_state["s3_pyq_chunks"]))
 
     generator = StandalonePaperGenerator(api_key=api_key, model=model)
     render_step3_ui(
