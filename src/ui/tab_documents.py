@@ -233,6 +233,32 @@ def render_documents_tab(
                     if topic_pills:
                         st.markdown(topic_pills, unsafe_allow_html=True)
 
+    with st.expander("Live Hybrid Semantic Search Playground (Dense + BM25)", expanded=False):
+        q_search = st.text_input(
+            "Search across all indexed PDFs",
+            placeholder="e.g., AVL tree rotation, Banker's Algorithm, BCNF, Master Theorem...",
+            key="kb_live_search",
+        )
+        if q_search.strip():
+            hits = vector_store.search(q_search.strip(), top_k=5)
+            if not hits:
+                st.info("No matching passages found.")
+            else:
+                for h in hits:
+                    st.markdown(
+                        f"""
+                        <div class="citation-card">
+                            <strong>{h.chunk.citation}</strong> - <em>{h.chunk.section_heading or 'General'}</em>
+                            <span class="badge badge-teal" style="float:right;">Hybrid {h.score:.2f}</span>
+                            <div style="font-size:0.75rem;color:#94a3b8;margin-top:0.15rem;">
+                                Semantic: {h.dense_score:.2f} | BM25 Lexical: {h.lexical_score:.2f}
+                            </div>
+                            <div style="margin-top:0.35rem;">{h.chunk.text[:440]}{'...' if len(h.chunk.text) > 440 else ''}</div>
+                        </div>
+                        """,
+                        unsafe_allow_html=True,
+                    )
+
     with st.expander("Inspect Extracted Chunks & Page Provenance"):
         doc_filter = st.selectbox(
             "Filter chunks by document",

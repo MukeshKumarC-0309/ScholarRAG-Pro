@@ -213,6 +213,40 @@ def render_dashboard_tab(
                 st.markdown(item.action_plan)
 
     st.divider()
+    if history:
+        with st.expander("Recent Quiz Attempts Log", expanded=False):
+            st.dataframe(
+                [
+                    {
+                        "Quiz ID": h["quiz_id"],
+                        "Title": h["title"],
+                        "Score (%)": h["score_pct"],
+                        "Correct": f"{h['correct_count']}/{h['total_questions']}",
+                        "Duration (s)": int(h["duration_seconds"]),
+                    }
+                    for h in reversed(history)
+                ],
+                width="stretch",
+                hide_index=True,
+            )
+
+        report_lines = [
+            "# ScholarRAG Pro - Student Performance Report",
+            f"- **Quizzes Completed:** {kpis['total_quizzes']}",
+            f"- **Overall Accuracy:** {kpis['overall_accuracy']}% ({kpis['total_correct']}/{kpis['total_questions']})",
+            f"- **Average Score:** {kpis['avg_score']}% | **Best Score:** {kpis['best_score']}%",
+            "\n## Topic Mastery",
+        ]
+        for m in mastery_list:
+            report_lines.append(f"- **{m.topic}**: {m.weighted_mastery_pct}% ({m.status}) - {m.correct}/{m.attempts}")
+        st.download_button(
+            "Download Full Performance Report (.md)",
+            data="\n".join(report_lines),
+            file_name="ScholarRAG_Performance_Report.md",
+            mime="text/markdown",
+            width="stretch",
+        )
+
     with st.expander("Reset Analytics Data"):
         if st.button("Clear All Quiz History", type="secondary"):
             analytics_engine.clear_history()

@@ -26,6 +26,7 @@ from src.ui.tab_dashboard import render_dashboard_tab
 from src.ui.tab_documents import load_demo_pack_into_store, render_documents_tab
 from src.ui.tab_mcq_quiz import render_mcq_quiz_tab
 from src.ui.tab_question_paper import render_question_paper_tab
+from src.ui.tab_study_tools import render_study_tools_tab
 from src.vector_store import NumpyVectorStore
 
 
@@ -124,13 +125,6 @@ def main() -> None:
     )
     render_hero(cfg.app_title, cfg.app_subtitle, status_pill=status_pill)
 
-    render_workflow_stepper(
-        has_docs=vector_store.total_documents > 0,
-        has_chat=bool(st.session_state.get("chat_messages")),
-        has_paper=st.session_state.get("generated_paper") is not None,
-        has_quiz=kpis["total_quizzes"] > 0,
-    )
-
     if vector_store.total_documents == 0:
         ob1, ob2 = st.columns([3.2, 1.2])
         ob1.info(
@@ -144,17 +138,24 @@ def main() -> None:
 
     rag_pipeline = RAGPipeline(vector_store=vector_store, llm_client=llm_client)
 
-    tab_docs, tab_chat, tab_paper, tab_quiz, tab_dash = st.tabs(
+    tab_docs, tab_chat, tab_paper, tab_quiz, tab_study, tab_dash = st.tabs(
         [
             "Knowledge Base",
             "RAG Study Chatbot",
             "Question Paper Studio",
             "Interactive MCQ Quiz",
+            "Flashcards & Cheat Sheet",
             "Performance Dashboard",
         ]
     )
 
     with tab_docs:
+        render_workflow_stepper(
+            has_docs=vector_store.total_documents > 0,
+            has_chat=bool(st.session_state.get("chat_messages")),
+            has_paper=st.session_state.get("generated_paper") is not None,
+            has_quiz=kpis["total_quizzes"] > 0,
+        )
         render_documents_tab(
             vector_store=vector_store,
             chunk_size=chunk_size,
@@ -179,6 +180,12 @@ def main() -> None:
             vector_store=vector_store,
             llm_client=llm_client,
             analytics_engine=analytics_engine,
+        )
+
+    with tab_study:
+        render_study_tools_tab(
+            vector_store=vector_store,
+            llm_client=llm_client,
         )
 
     with tab_dash:

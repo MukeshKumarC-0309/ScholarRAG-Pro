@@ -32,6 +32,15 @@ def render_chatbot_tab(
 
     if "chat_messages" not in st.session_state:
         st.session_state["chat_messages"] = []
+    if "chat_bookmarks" not in st.session_state:
+        st.session_state["chat_bookmarks"] = []
+
+    if st.session_state["chat_bookmarks"]:
+        with st.expander(f"Saved Study Bookmarks ({len(st.session_state['chat_bookmarks'])})", expanded=False):
+            for b_idx, bm in enumerate(st.session_state["chat_bookmarks"]):
+                st.markdown(f"**{b_idx + 1}. {bm['title']}**")
+                st.markdown(bm["content"])
+                st.divider()
 
     with st.container(border=True):
         c1, c2, c3, c4 = st.columns([1.5, 2.0, 0.85, 0.75])
@@ -74,34 +83,53 @@ def render_chatbot_tab(
                 st.session_state["pending_chat_prompt"] = q
                 st.rerun()
 
-    for msg in st.session_state["chat_messages"]:
+    for m_idx, msg in enumerate(st.session_state["chat_messages"]):
         with st.chat_message(msg["role"]):
             st.markdown(msg["content"])
-            if msg["role"] == "assistant" and msg.get("sources"):
-                conf = msg.get("confidence", 0.0)
-                st.markdown(
-                    f"{confidence_badge(conf)} "
-                    f'<span class="badge badge-blue">{msg.get("mode", "Balanced Academic")}</span>'
-                    f'<span class="badge badge-slate">{len(msg["sources"])} Sources Cited</span>',
-                    unsafe_allow_html=True,
-                )
-                with st.expander("View Retrieved Source Evidence & Page References"):
-                    for src in msg["sources"]:
-                        dense = src.get("dense_score", src["score"])
-                        lex = src.get("lexical_score", 0.0)
-                        st.markdown(
-                            f"""
-                            <div class="citation-card">
-                                <strong>{src['citation']}</strong> - <em>{src['section']}</em>
-                                <span class="badge badge-teal" style="float:right;">Hybrid {src['score']:.2f}</span>
-                                <div style="font-size:0.76rem; color:#94a3b8; margin-top:0.2rem;">
-                                    Semantic: {dense:.2f} | Lexical BM25: {lex:.2f}
+            if msg["role"] == "assistant":
+                if msg.get("sources"):
+                    conf = msg.get("confidence", 0.0)
+                    st.markdown(
+                        f"{confidence_badge(conf)} "
+                        f'<span class="badge badge-blue">{msg.get("mode", "Balanced Academic")}</span>'
+                        f'<span class="badge badge-slate">{len(msg["sources"])} Sources Cited</span>',
+                        unsafe_allow_html=True,
+                    )
+                act1, act2, act3 = st.columns([1.2, 1.3, 1.3])
+                if act1.button("Save Bookmark", key=f"bm_{m_idx}", width="stretch"):
+                    prev_q = (
+                        st.session_state["chat_messages"][m_idx - 1]["content"][:80]
+                        if m_idx > 0
+                        else "Saved Note"
+                    )
+                    st.session_state["chat_bookmarks"].append(
+                        {"title": prev_q, "content": msg["content"]}
+                    )
+                    st.toast("Saved to Study Bookmarks!")
+                if act2.button("Explain Simpler", key=f"sim_{m_idx}", width="stretch"):
+                    st.session_state["pending_chat_prompt"] = "Explain the previous answer in simpler terms with an intuitive analogy."
+                    st.rerun()
+                if act3.button("Key Exam Points", key=f"ex_{m_idx}", width="stretch"):
+                    st.session_state["pending_chat_prompt"] = "Summarize the previous topic into 5 crisp exam-ready bullet points."
+                    st.rerun()
+                if msg.get("sources"):
+                    with st.expander("View Retrieved Source Evidence & Page References"):
+                        for src in msg["sources"]:
+                            dense = src.get("dense_score", src["score"])
+                            lex = src.get("lexical_score", 0.0)
+                            st.markdown(
+                                f"""
+                                <div class="citation-card">
+                                    <strong>{src['citation']}</strong> - <em>{src['section']}</em>
+                                    <span class="badge badge-teal" style="float:right;">Hybrid {src['score']:.2f}</span>
+                                    <div style="font-size:0.76rem; color:#94a3b8; margin-top:0.2rem;">
+                                        Semantic: {dense:.2f} | Lexical BM25: {lex:.2f}
+                                    </div>
+                                    <div style="margin-top:0.4rem;">{src['snippet']}</div>
                                 </div>
-                                <div style="margin-top:0.4rem;">{src['snippet']}</div>
-                            </div>
-                            """,
-                            unsafe_allow_html=True,
-                        )
+                                """,
+                                unsafe_allow_html=True,
+                            )
 
     user_prompt = st.chat_input("Ask anything from your uploaded PDFs, notes, or PYQs...")
     if not user_prompt and st.session_state.get("pending_chat_prompt"):
