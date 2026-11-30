@@ -68,23 +68,36 @@ def main() -> None:
         st.divider()
 
         st.markdown("### Gemini API Settings")
-        api_key = st.text_input(
-            "Gemini API Key",
-            value=default_key,
-            type="password",
-            help="Set GEMINI_API_KEY in Streamlit Secrets, .env, or paste here. Works in Offline Demo Mode if blank.",
-        )
         selected_model = st.selectbox(
             "Gemini Model",
             options=AVAILABLE_GEMINI_MODELS,
             index=AVAILABLE_GEMINI_MODELS.index(cfg.gemini_model),
         )
 
-        llm_client = GeminiLLMClient(api_key=api_key, model=selected_model)
-        if llm_client.is_configured:
-            st.success(f"Gemini Live ({selected_model})")
+        if default_key:
+            st.success(f"Gemini Live ({selected_model}) - Server key active")
+            with st.expander("Override with your own API key (optional)", expanded=False):
+                user_override_key = st.text_input(
+                    "Custom Gemini API Key",
+                    value="",
+                    type="password",
+                    placeholder="Leave blank to use server key",
+                )
+            api_key = user_override_key.strip() or default_key
         else:
-            st.info("Offline Demo Mode - paste key for Gemini 4")
+            api_key = st.text_input(
+                "Gemini API Key",
+                value="",
+                type="password",
+                placeholder="Paste your Gemini API key...",
+                help="Works in Offline Demo Mode if left blank.",
+            ).strip()
+            if api_key:
+                st.success(f"Gemini Live ({selected_model})")
+            else:
+                st.info("Offline Demo Mode - paste key for Gemini 4")
+
+        llm_client = GeminiLLMClient(api_key=api_key, model=selected_model)
 
         st.divider()
         st.markdown("### RAG & Chunking Controls")

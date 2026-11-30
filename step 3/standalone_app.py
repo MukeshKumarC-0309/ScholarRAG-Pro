@@ -1,4 +1,4 @@
-﻿"""Step 3 â€” Standalone Streamlit App for Question Paper Generation.
+"""Step 3 â€” Standalone Streamlit App for Question Paper Generation.
 
 Run independently via:
     streamlit run "step 3/standalone_app.py"
@@ -137,28 +137,34 @@ def _extract_chunks_from_upload(uploaded_file, doc_type: str) -> list[StudyChunk
 
 
 def main() -> None:
-    st.title("ðŸ“ Step 3 â€” Standalone Question Paper Generator")
+    st.title("Step 3 - Standalone Question Paper Generator")
     st.caption("Independent copy of Step 3 components: Midsem/Endsem Generation, PYQ Mock Analysis, Answer Key & PDF Export.")
 
     st.session_state.setdefault("s3_study_chunks", [])
     st.session_state.setdefault("s3_pyq_chunks", [])
 
     with st.sidebar:
-        st.markdown("## ðŸ”‘ Gemini API Settings")
-        api_key = st.text_input("Gemini API Key", value=os.getenv("GEMINI_API_KEY", ""), type="password")
+        st.markdown("## Gemini API Settings")
         model = st.selectbox(
             "Gemini Model",
             ["gemini-4-hydrogen", "gemini-4-argon", "gemini-4-neon", "gemini-3.5-flash-lite"],
         )
+        server_key = os.getenv("GEMINI_API_KEY", "").strip()
+        if server_key and server_key != "your_gemini_api_key_here":
+            st.success("Server API key active")
+            override_key = st.text_input("Override API Key (optional)", value="", type="password")
+            api_key = override_key.strip() or server_key
+        else:
+            api_key = st.text_input("Gemini API Key", value="", type="password").strip()
         st.divider()
-        st.markdown("## ðŸ“‚ Upload Source Material")
+        st.markdown("## Upload Source Material")
         study_uploads = st.file_uploader(
             "Study Material (PDF/TXT/MD)", type=["pdf", "txt", "md"], accept_multiple_files=True
         )
         pyq_uploads = st.file_uploader(
             "Previous Year Papers / PYQs (Optional)", type=["pdf", "txt", "md"], accept_multiple_files=True
         )
-        if st.button("ðŸ“¥ Load Uploaded Files", width='stretch', disabled=not (study_uploads or pyq_uploads)):
+        if st.button("Load Uploaded Files", width="stretch", disabled=not (study_uploads or pyq_uploads)):
             for f in study_uploads or []:
                 st.session_state["s3_study_chunks"].extend(_extract_chunks_from_upload(f, "study_material"))
             for f in pyq_uploads or []:
@@ -166,7 +172,7 @@ def main() -> None:
             st.success("Files loaded!")
             st.rerun()
 
-        if st.button("ðŸ“¦ Load Built-In Demo Notes + PYQ", width='stretch'):
+        if st.button("Load Built-In Demo Notes + PYQ", width="stretch"):
             st.session_state["s3_study_chunks"] = list(DEMO_STUDY_CHUNKS)
             st.session_state["s3_pyq_chunks"] = list(DEMO_PYQ_CHUNKS)
             st.success("Demo Course Notes + PYQ loaded!")
